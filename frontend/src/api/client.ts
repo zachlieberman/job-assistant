@@ -21,6 +21,10 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       clearAuthToken()
+      const path = window.location.pathname
+      const onTracker = path.startsWith('/tracker') || path.startsWith('/admin')
+      const loggingIn = String(error.config?.url ?? '').includes('/auth/login')
+      if (onTracker && !loggingIn) window.location.assign('/login')
     }
     return Promise.reject(error)
   },
