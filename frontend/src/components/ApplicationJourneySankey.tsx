@@ -10,6 +10,8 @@ export const STATUS_COLORS: Record<string, string> = {
   interview: '#f59e0b',
   final_interview: '#fb923c',
   offer: '#34d399',
+  accepted: '#3DDC97',
+  declined: '#C47A5A',
   rejected: '#f87171',
 }
 
@@ -20,6 +22,8 @@ export const STATUS_LABELS: Record<string, string> = {
   interview: 'Interview',
   final_interview: 'Final Interview',
   offer: 'Offer',
+  accepted: 'Accepted',
+  declined: 'Declined',
   rejected: 'Rejected',
 }
 
@@ -86,7 +90,17 @@ export default function ApplicationJourneySankey({
     type N = D3SankeyNode<{ name: string }, object>
     type L = D3SankeyLink<{ name: string }, object>
 
-    const STATUS_ORDER = ['applied', 'recruiter_screen', 'interview', 'final_interview', 'offer', 'rejected', 'active']
+    const STATUS_ORDER = [
+      'applied',
+      'recruiter_screen',
+      'interview',
+      'final_interview',
+      'offer',
+      'accepted',
+      'declined',
+      'rejected',
+      'active',
+    ]
     const rank = (name: string) => {
       const i = STATUS_ORDER.indexOf(name)
       return i === -1 ? STATUS_ORDER.length : i

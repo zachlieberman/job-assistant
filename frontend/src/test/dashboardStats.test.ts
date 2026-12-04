@@ -31,16 +31,36 @@ describe('computeKpis', () => {
   it('counts a rejection as a response', () => {
     expect(computeKpis([makeApp({ status: 'rejected' })]).responseRate).toBe(100)
   })
+
+  it('counts an open offer, an accepted offer, and a declined offer as offers', () => {
+    const apps = [
+      makeApp({ id: 1, status: 'offer' }),
+      makeApp({ id: 2, status: 'accepted' }),
+      makeApp({ id: 3, status: 'declined' }),
+      makeApp({ id: 4, status: 'rejected' }),
+      makeApp({ id: 5, status: 'interview' }),
+    ]
+    expect(computeKpis(apps)).toMatchObject({ offers: 3, inProgress: 1, total: 5 })
+  })
 })
 
 describe('statusBreakdown', () => {
   it('returns every status with counts and rounded percentages', () => {
     const apps = [makeApp({ id: 1 }), makeApp({ id: 2 }), makeApp({ id: 3, status: 'offer' })]
     const slices = statusBreakdown(apps)
-    expect(slices.map((s) => s.status)).toEqual(['applied', 'recruiter_screen', 'interview', 'final_interview', 'offer', 'rejected'])
+    expect(slices.map((s) => s.status)).toEqual([
+      'applied',
+      'recruiter_screen',
+      'interview',
+      'final_interview',
+      'offer',
+      'accepted',
+      'declined',
+      'rejected',
+    ])
     expect(slices[0]).toMatchObject({ count: 2, percent: 67 })
-    expect(slices[4]).toMatchObject({ count: 1, percent: 33 })
-    expect(slices[5]).toMatchObject({ count: 0, percent: 0 })
+    expect(slices.find((s) => s.status === 'offer')).toMatchObject({ count: 1, percent: 33 })
+    expect(slices.find((s) => s.status === 'rejected')).toMatchObject({ count: 0, percent: 0 })
   })
 
   it('handles an empty list without dividing by zero', () => {

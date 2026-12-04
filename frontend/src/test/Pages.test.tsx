@@ -17,6 +17,10 @@ vi.mock('../api/client', () => ({
   getApplication: vi.fn(), updateApplication: vi.fn(), deleteApplication: vi.fn(), tailorResume: vi.fn(),
   generateCoverLetter: vi.fn(), listResumes: vi.fn(), getResume: vi.fn(), generateInterviewPrep: vi.fn(),
   getApplicationJourney: vi.fn(), getProfile: vi.fn(), updateProfile: vi.fn(), createResume: vi.fn(),
+  listSearches: vi.fn().mockResolvedValue({
+    data: [{ id: 1, name: 'Current search', started_on: '2026-01-01', closed_on: null, open: true }],
+  }),
+  startSearch: vi.fn(),
   updateResume: vi.fn(), deleteResume: vi.fn(),
 }))
 

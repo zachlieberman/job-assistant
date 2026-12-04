@@ -10,6 +10,8 @@ describe('StatusBadge', () => {
     ['interview', 'Interview'],
     ['final_interview', 'Final interview'],
     ['offer', 'Offer'],
+    ['accepted', 'Accepted'],
+    ['declined', 'Declined'],
     ['rejected', 'Rejected'],
   ])('renders %s as "%s" with an icon', (status, label) => {
     const { container } = render(<StatusBadge status={status} />)
@@ -42,8 +44,14 @@ describe('statusMeta', () => {
 
   it('narrows and labels statuses', () => {
     expect(isStatus('offer')).toBe(true)
+    expect(isStatus('accepted')).toBe(true)
+    expect(isStatus('declined')).toBe(true)
     expect(isStatus('nope')).toBe(false)
     expect(statusLabel('recruiter_screen')).toBe('Recruiter screen')
+    expect(statusLabel('accepted')).toBe('Accepted')
+    expect(statusLabel('declined')).toBe('Declined')
+    expect(STATUS_META.accepted.mark).toBe('#3DDC97')
+    expect(STATUS_META.declined.mark).toBe('#C47A5A')
     expect(statusLabel('nope')).toBe('nope')
   })
 })

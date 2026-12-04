@@ -3,7 +3,14 @@ from typing import Optional, List, Literal
 from datetime import date, datetime
 
 ApplicationStatus = Literal[
-    "applied", "recruiter_screen", "interview", "final_interview", "offer", "rejected"
+    "applied",
+    "recruiter_screen",
+    "interview",
+    "final_interview",
+    "offer",
+    "accepted",
+    "declined",
+    "rejected",
 ]
 CoverLetterTone = Literal["professional", "conversational", "enthusiastic"]
 MAX_TEXT_LENGTH = 50_000
@@ -265,10 +272,23 @@ class ApplicationResponse(BaseModel):
     notes: Optional[str]
     location: Optional[str]
     salary_range: Optional[str]
+    search_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class JobSearchCreate(BaseModel):
+    name: Optional[str] = None
+
+
+class JobSearchResponse(BaseModel):
+    id: int
+    name: str
+    started_on: date
+    closed_on: Optional[date] = None
+    open: bool
 
 
 # Interview

@@ -9,6 +9,10 @@ vi.mock('../api/client', () => ({
   listApplications: vi.fn().mockResolvedValue({ data: [] }),
   importApplicationsCsv: vi.fn(),
   updateApplication: vi.fn(),
+  listSearches: vi.fn().mockResolvedValue({
+    data: [{ id: 1, name: 'Current search', started_on: '2026-01-01', closed_on: null, open: true }],
+  }),
+  startSearch: vi.fn(),
 }))
 
 async function signedIn(value: string | null) {

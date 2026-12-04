@@ -7,21 +7,24 @@ interface State {
   error: string | null
 }
 
-export function useApplications() {
+/** `enabled` false waits. `searchId` null loads every application. A number loads that search. */
+export function useApplications(searchId: number | null, enabled: boolean) {
   const [state, setState] = useState<State>({ applications: [], loading: true, error: null })
 
   const reload = useCallback(async () => {
+    if (!enabled) return
     setState((s) => ({ ...s, loading: true, error: null }))
     try {
-      const res = await listApplications()
+      const params = searchId == null ? undefined : { search_id: String(searchId) }
+      const res = await listApplications(params)
       setState({ applications: res.data, loading: false, error: null })
     } catch {
       setState((s) => ({ ...s, loading: false, error: 'Failed to load applications.' }))
     }
-  }, [])
+  }, [enabled, searchId])
 
   useEffect(() => {
-    reload()
+    void reload()
   }, [reload])
 
   const updateStatus = useCallback((id: number, status: string) => {

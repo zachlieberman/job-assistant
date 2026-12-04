@@ -22,6 +22,7 @@ const mockApp = (overrides: Partial<Application> = {}): Application => ({
   notes: null,
   location: null,
   salary_range: null,
+  search_id: null,
   created_at: '2024-01-15T00:00:00Z',
   updated_at: '2024-01-15T00:00:00Z',
   ...overrides,

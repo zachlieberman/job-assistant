@@ -9,7 +9,17 @@ vi.mock('../api/client', () => ({
   listApplications: vi.fn(),
   importApplicationsCsv: vi.fn(),
   updateApplication: vi.fn().mockResolvedValue({ data: {} }),
+  listSearches: vi.fn(),
+  startSearch: vi.fn(),
 }))
+
+const openSearch = {
+  id: 1,
+  name: 'Current search',
+  started_on: '2026-01-01',
+  closed_on: null,
+  open: true,
+}
 
 async function renderDashboard(apps: Application[], path = '/tracker') {
   const { listApplications } = await import('../api/client')
@@ -26,11 +36,16 @@ const kpi = (label: string) =>
   within(screen.getByRole('region', { name: 'Key figures' })).getByText(label).nextSibling
 
 describe('Dashboard', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    const { listSearches } = await import('../api/client')
+    vi.mocked(listSearches).mockResolvedValue({ data: [openSearch] } as never)
+  })
 
   it('shows a layout-holding skeleton while loading', async () => {
-    const { listApplications } = await import('../api/client')
+    const { listApplications, listSearches } = await import('../api/client')
     vi.mocked(listApplications).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listSearches).mockReturnValue(new Promise(() => {}))
     render(<MemoryRouter><Dashboard /></MemoryRouter>)
     expect(screen.getByRole('status')).toHaveTextContent('Loading applications…')
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
@@ -135,6 +150,30 @@ describe('Dashboard', () => {
       target: { files: [new File(['a'], 'a.csv')] },
     })
     expect(await screen.findByText(/Import failed\. Check that the file is a CSV/)).toBeInTheDocument()
+  })
+
+  it('shows the current search and keeps the previous one after starting a new search', async () => {
+    const { listSearches, startSearch, listApplications } = await import('../api/client')
+    const current = { id: 7, name: 'Spring 2026', started_on: '2026-01-01', closed_on: null, open: true }
+    vi.mocked(listSearches).mockResolvedValue({ data: [current] } as never)
+    await renderDashboard([makeApp({ company: 'Kept' })])
+
+    expect(screen.getByLabelText('Job search')).toHaveDisplayValue('Spring 2026 (Current)')
+    expect(listApplications).toHaveBeenCalledWith({ search_id: '7' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start a new search' }))
+    expect(screen.getByText(/applications in the current search stay saved/i)).toBeInTheDocument()
+
+    const created = { id: 8, name: 'Fall 2026', started_on: '2026-06-01', closed_on: null, open: true }
+    vi.mocked(startSearch).mockResolvedValue({ data: created } as never)
+    fireEvent.change(screen.getByLabelText('Search name'), { target: { value: 'Fall 2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start search' }))
+
+    expect(await screen.findByRole('option', { name: 'Spring 2026 (closed 2026-06-01)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Fall 2026 (Current)' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Job search')).toHaveDisplayValue('Fall 2026 (Current)')
+    await waitFor(() => expect(listApplications).toHaveBeenCalledWith({ search_id: '8' }))
+    expect(startSearch).toHaveBeenCalledWith({ name: 'Fall 2026' })
   })
 
   it('sorts by a column when its header is clicked', async () => {
