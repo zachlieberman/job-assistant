@@ -81,6 +81,18 @@ export const XCircleIcon = makeIcon(
     <path d="m15 9-6 6M9 9l6 6" />
   </>,
 )
+export const CheckCircleIcon = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="m8.5 12.5 2.5 2.5 4.5-5" />
+  </>,
+)
+export const MinusCircleIcon = makeIcon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M8 12h8" />
+  </>,
+)
 export const BriefcaseIcon = makeIcon(
   <>
     <rect x="3" y="7" width="18" height="13" rx="2" />

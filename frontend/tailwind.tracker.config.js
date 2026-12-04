@@ -51,6 +51,8 @@ export default {
         interview: { fg: '#7FA3FF', bg: '#142755', edge: '#2B4A99', mark: '#4F7DFF' },
         final_interview: { fg: '#9DB8FF', bg: '#1A3377', edge: '#3560E0', mark: '#3F73FF' },
         offer: { fg: '#FFFFFF', bg: '#2F6BFF', edge: '#2F6BFF', mark: '#2F6BFF' },
+        accepted: { fg: '#D7FFE8', bg: '#0E3B2E', edge: '#1F6B4A', mark: '#3DDC97' },
+        declined: { fg: '#F3D2C4', bg: '#3A241C', edge: '#6B4032', mark: '#C47A5A' },
         rejected: { fg: '#9299A8', bg: '#1A1C22', edge: '#2A2D36', mark: '#6E7688' },
       },
     },

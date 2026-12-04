@@ -2,6 +2,7 @@ import type { Application } from '../api/client'
 import { STATUSES, type Status } from './statusMeta'
 
 const IN_PROGRESS: readonly Status[] = ['recruiter_screen', 'interview', 'final_interview']
+const RECEIVED_OFFERS: readonly Status[] = ['offer', 'accepted', 'declined']
 
 export interface Kpis {
   total: number
@@ -18,7 +19,7 @@ export function computeKpis(applications: readonly Application[]): Kpis {
   return {
     total,
     inProgress: count((a) => IN_PROGRESS.includes(a.status as Status)),
-    offers: count((a) => a.status === 'offer'),
+    offers: count((a) => RECEIVED_OFFERS.includes(a.status as Status)),
     responseRate: total === 0 ? null : Math.round((responded / total) * 100),
   }
 }

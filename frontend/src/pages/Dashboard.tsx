@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import ApplicationTable, { type SortKey } from '../components/ApplicationTable'
 import ActivityChart from '../components/dashboard/ActivityChart'
@@ -7,6 +7,7 @@ import DashboardToolbar from '../components/dashboard/DashboardToolbar'
 import KpiTiles from '../components/dashboard/KpiTiles'
 import RecentApplications from '../components/dashboard/RecentApplications'
 import StatusDonut from '../components/dashboard/StatusDonut'
+import JobSearchBar from '../components/JobSearchBar'
 import { AlertIcon, CheckIcon } from '../components/icons'
 import { SEARCH_PARAM } from '../components/SearchBox'
 import ErrorPanel from '../components/ui/ErrorPanel'
@@ -40,7 +41,13 @@ function NoMatches({ query, onClear }: { query: string; onClear: () => void }) {
 }
 
 export default function Dashboard() {
-  const { applications, loading, error, reload, updateStatus } = useApplications()
+  const [searchId, setSearchId] = useState<number | null>(null)
+  const [searchesReady, setSearchesReady] = useState(false)
+  const onSearch = useCallback((id: number | null) => {
+    setSearchId(id)
+    setSearchesReady(true)
+  }, [])
+  const { applications, loading, error, reload, updateStatus } = useApplications(searchId, searchesReady)
   const [params, setParams] = useSearchParams()
   const query = params.get(SEARCH_PARAM) ?? ''
   const [statusFilter, setStatusFilter] = useState('')
@@ -63,70 +70,72 @@ export default function Dashboard() {
     setParams(new URLSearchParams(), { replace: true })
   }
 
-  if (error) {
-    return (
-      <ErrorPanel
-        title={error}
-        detail="The API didn't respond. Check that the backend is running and you're online, then try again."
-        onRetry={reload}
-      />
-    )
-  }
-  if (loading && applications.length === 0) return <DashboardSkeleton />
-
   return (
     <div className="flex flex-col gap-5">
-      <KpiTiles kpis={kpis} />
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <ActivityChart series={series} />
-        <StatusDonut slices={slices} />
-      </div>
-
-      <RecentApplications applications={applications} />
-
-      <section aria-labelledby="all-title" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="all-title" className="text-base font-semibold text-fg">
-              All applications
-            </h2>
-            <p className="num text-sm text-muted">
-              Showing {visible.length} of {applications.length}
-            </p>
-          </div>
-          <DashboardToolbar
-            statusFilter={statusFilter}
-            onStatusFilter={setStatusFilter}
-            onImport={csv.run}
-            onExport={() => downloadApplicationsCsv(visible)}
-            importing={csv.importing}
-            canExport={visible.length > 0}
-          />
-        </div>
-
-        {csv.message && (
-          <p role="status" className="flex items-center gap-2 text-sm text-fg">
-            {csv.message.ok ? (
-              <CheckIcon size={16} className="text-brand-text" />
-            ) : (
-              <AlertIcon size={16} className="text-brand-text" />
-            )}
-            {csv.message.text}
-          </p>
-        )}
-
-        <ApplicationTable
-          applications={visible}
-          sortKey={sort.key}
-          sortDir={sort.dir}
-          onSort={handleSort}
-          onStatusChange={updateStatus}
-          emptyState={
-            applications.length > 0 ? <NoMatches query={query} onClear={clearFilters} /> : undefined
-          }
+      <JobSearchBar onChange={onSearch} />
+      {error ? (
+        <ErrorPanel
+          title={error}
+          detail="The API didn't respond. Check that the backend is running and you're online, then try again."
+          onRetry={reload}
         />
-      </section>
+      ) : loading && applications.length === 0 ? (
+        <DashboardSkeleton />
+      ) : (
+        <>
+          <KpiTiles kpis={kpis} />
+
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <ActivityChart series={series} />
+            <StatusDonut slices={slices} />
+          </div>
+
+          <RecentApplications applications={applications} />
+
+          <section aria-labelledby="all-title" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="all-title" className="text-base font-semibold text-fg">
+                  All applications
+                </h2>
+                <p className="num text-sm text-muted">
+                  Showing {visible.length} of {applications.length}
+                </p>
+              </div>
+              <DashboardToolbar
+                statusFilter={statusFilter}
+                onStatusFilter={setStatusFilter}
+                onImport={csv.run}
+                onExport={() => downloadApplicationsCsv(visible)}
+                importing={csv.importing}
+                canExport={visible.length > 0}
+              />
+            </div>
+
+            {csv.message && (
+              <p role="status" className="flex items-center gap-2 text-sm text-fg">
+                {csv.message.ok ? (
+                  <CheckIcon size={16} className="text-brand-text" />
+                ) : (
+                  <AlertIcon size={16} className="text-brand-text" />
+                )}
+                {csv.message.text}
+              </p>
+            )}
+
+            <ApplicationTable
+              applications={visible}
+              sortKey={sort.key}
+              sortDir={sort.dir}
+              onSort={handleSort}
+              onStatusChange={updateStatus}
+              emptyState={
+                applications.length > 0 ? <NoMatches query={query} onClear={clearFilters} /> : undefined
+              }
+            />
+          </section>
+        </>
+      )}
     </div>
   )
 }

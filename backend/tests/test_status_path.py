@@ -40,6 +40,7 @@ async def test_csv_import_counts_every_application_as_applied(client):
         ("applied", "active"): 1,
         ("applied", "rejected"): 1,
         ("applied", "offer"): 1,
+        ("offer", "active"): 1,
     }
 
 

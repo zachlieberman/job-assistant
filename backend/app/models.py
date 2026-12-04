@@ -23,6 +23,15 @@ class Resume(Base):
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
 
+class JobSearch(Base):
+    __tablename__ = "job_searches"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String, nullable=False)
+    started_on = Column(Date, nullable=False)
+    closed_on = Column(Date, nullable=True)
+
+
 class Application(Base):
     __tablename__ = "applications"
 
@@ -39,6 +48,7 @@ class Application(Base):
     notes = Column(Text, nullable=True)
     location = Column(String, nullable=True)
     salary_range = Column(String, nullable=True)
+    search_id = Column(Integer, ForeignKey("job_searches.id"), nullable=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 

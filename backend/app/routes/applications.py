@@ -10,6 +10,7 @@ from typing import Optional, List
 from app.database import get_db
 from app.models import Application, StatusEvent
 from app.schemas import ApplicationCreate, ApplicationUpdate, ApplicationResponse, ApplicationStatus
+from app.searches import ensure_open_search
 from app.status_path import path_events
 
 
@@ -29,6 +30,12 @@ CSV_STATUS_MAP: dict[str, str] = {
     "final interview": "final_interview",
     "final_interview": "final_interview",
     "offer": "offer",
+    "accepted": "accepted",
+    "offer accepted": "accepted",
+    "accepted offer": "accepted",
+    "declined": "declined",
+    "offer declined": "declined",
+    "declined offer": "declined",
     "rejected": "rejected",
     "no offer": "rejected",
     "other": "applied",
@@ -53,6 +60,7 @@ router = APIRouter(prefix="/applications", tags=["applications"])
 async def list_applications(
     status: Optional[ApplicationStatus] = Query(None),
     company: Optional[str] = Query(None),
+    search_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
     stmt = select(Application).order_by(Application.created_at.desc())
@@ -60,15 +68,25 @@ async def list_applications(
         stmt = stmt.where(Application.status == status)
     if company:
         stmt = stmt.where(Application.company.ilike(f"%{company}%"))
+    if search_id is not None:
+        stmt = stmt.where(Application.search_id == search_id)
     result = await db.execute(stmt)
     return result.scalars().all()
 
 
-TERMINAL_STATUSES = {"offer", "rejected"}
+TERMINAL_STATUSES = {"accepted", "declined", "rejected"}
 
 @router.get("/sankey-data")
-async def get_sankey_data(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(StatusEvent))
+async def get_sankey_data(
+    search_id: Optional[int] = Query(None),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(StatusEvent)
+    if search_id is not None:
+        stmt = stmt.join(Application, StatusEvent.application_id == Application.id).where(
+            Application.search_id == search_id
+        )
+    result = await db.execute(stmt)
     events = result.scalars().all()
 
     # Count transitions between real statuses (skip creation events)
@@ -118,7 +136,8 @@ async def get_sankey_data(db: AsyncSession = Depends(get_db)):
 async def create_application(
     payload: ApplicationCreate, db: AsyncSession = Depends(get_db)
 ):
-    app = Application(**payload.model_dump())
+    search = await ensure_open_search(db)
+    app = Application(**payload.model_dump(), search_id=search.id)
     db.add(app)
     await db.flush()
     db.add_all(path_events(app.id, app.status))
@@ -192,6 +211,7 @@ async def import_csv(file: UploadFile = File(...), db: AsyncSession = Depends(ge
     imported = 0
     skipped = 0
     errors: List[str] = []
+    open_search_id: Optional[int] = None
 
     for i, row in enumerate(reader, start=2):  # row 1 is header
         company = (row.get("Company") or "").strip()
@@ -211,11 +231,15 @@ async def import_csv(file: UploadFile = File(...), db: AsyncSession = Depends(ge
         raw_date = (row.get("Date") or "").strip()
         applied_date = _parse_csv_date(raw_date) if raw_date else date.today()
 
+        if open_search_id is None:
+            open_search_id = (await ensure_open_search(db)).id
+
         app = Application(
             company=company,
             role=role,
             status=status,
             date_applied=applied_date,
+            search_id=open_search_id,
             job_url=(row.get("Job Posting Link") or "").strip() or None,
             job_description="",
             notes=(row.get("Notes") or "").strip() or None,

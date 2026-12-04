@@ -17,7 +17,9 @@ from app.routes import (
     profile,
     resume,
     resumes,
+    searches,
 )
+from app.searches import ensure_job_searches
 from app.seed import seed_portfolio
 from app.status_path import backfill_status_paths, migrate_legacy_statuses
 
@@ -46,6 +48,11 @@ async def lifespan(app: FastAPI):
     except Exception:
         # A failed repair must not take the API down; it retries on next start.
         logger.exception("Status backfill failed; continuing startup")
+    try:
+        async with AsyncSessionLocal() as db:
+            await ensure_job_searches(db)
+    except Exception:
+        logger.exception("Job search backfill failed; continuing startup")
     yield
 
 
@@ -99,6 +106,7 @@ app.include_router(resumes.router, dependencies=_private)
 app.include_router(resume.router, dependencies=_private)
 app.include_router(cover_letter.router, dependencies=_private)
 app.include_router(applications.router, dependencies=_private)
+app.include_router(searches.router, dependencies=_private)
 app.include_router(interview.router, dependencies=_private)
 
 

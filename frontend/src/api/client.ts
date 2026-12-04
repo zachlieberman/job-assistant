@@ -96,8 +96,17 @@ export interface Application {
   notes: string | null
   location: string | null
   salary_range: string | null
+  search_id: number | null
   created_at: string
   updated_at: string
+}
+
+export interface JobSearch {
+  id: number
+  name: string
+  started_on: string
+  closed_on: string | null
+  open: boolean
 }
 
 export interface ApplicationCreate {
@@ -198,7 +207,13 @@ export const importApplicationsCsv = (file: File) => {
 export interface SankeyNode { name: string }
 export interface SankeyLink { source: number; target: number; value: number }
 export interface SankeyData { nodes: SankeyNode[]; links: SankeyLink[] }
-export const getApplicationJourney = () => api.get<SankeyData>('/applications/sankey-data')
+export const getApplicationJourney = (searchId?: number | null) =>
+  api.get<SankeyData>('/applications/sankey-data', {
+    params: searchId == null ? undefined : { search_id: searchId },
+  })
+
+export const listSearches = () => api.get<JobSearch[]>('/searches')
+export const startSearch = (payload: { name?: string } = {}) => api.post<JobSearch>('/searches', payload)
 
 // Auth
 export const login = (username: string, password: string) =>

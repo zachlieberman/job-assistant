@@ -2,6 +2,8 @@ import type { ComponentType } from 'react'
 import {
   AwardIcon,
   BriefcaseIcon,
+  CheckCircleIcon,
+  MinusCircleIcon,
   PhoneIcon,
   SendIcon,
   UsersIcon,
@@ -9,7 +11,16 @@ import {
   type IconProps,
 } from '../components/icons'
 
-export const STATUSES = ['applied', 'recruiter_screen', 'interview', 'final_interview', 'offer', 'rejected'] as const
+export const STATUSES = [
+  'applied',
+  'recruiter_screen',
+  'interview',
+  'final_interview',
+  'offer',
+  'accepted',
+  'declined',
+  'rejected',
+] as const
 export type Status = (typeof STATUSES)[number]
 
 interface StatusMeta {
@@ -51,6 +62,18 @@ export const STATUS_META: Record<Status, StatusMeta> = {
     Icon: AwardIcon,
     badge: 'bg-stage-offer-bg text-stage-offer-fg border-stage-offer-edge',
     mark: '#2F6BFF',
+  },
+  accepted: {
+    label: 'Accepted',
+    Icon: CheckCircleIcon,
+    badge: 'bg-stage-accepted-bg text-stage-accepted-fg border-stage-accepted-edge',
+    mark: '#3DDC97',
+  },
+  declined: {
+    label: 'Declined',
+    Icon: MinusCircleIcon,
+    badge: 'bg-stage-declined-bg text-stage-declined-fg border-stage-declined-edge',
+    mark: '#C47A5A',
   },
   rejected: {
     label: 'Rejected',
