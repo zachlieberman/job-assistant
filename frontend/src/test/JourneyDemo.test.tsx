@@ -94,6 +94,60 @@ describe('ApplicationJourneySankey (shared with the tracker)', () => {
     render(<ApplicationJourneySankey data={{ nodes: [], links: [] }} />)
     expect(screen.getByText(/No journey data yet/)).toBeInTheDocument()
   })
+
+  it('keeps mid-funnel and Accepted readable when Rejected/Active dominate', () => {
+    const data = {
+      nodes: [
+        { name: 'applied' },
+        { name: 'recruiter_screen' },
+        { name: 'interview' },
+        { name: 'final_interview' },
+        { name: 'offer' },
+        { name: 'accepted' },
+        { name: 'rejected' },
+        { name: 'active' },
+      ],
+      links: [
+        { source: 0, target: 1, value: 12 },
+        { source: 0, target: 6, value: 119 },
+        { source: 0, target: 7, value: 74 },
+        { source: 1, target: 2, value: 10 },
+        { source: 1, target: 6, value: 2 },
+        { source: 2, target: 3, value: 8 },
+        { source: 2, target: 6, value: 2 },
+        { source: 3, target: 4, value: 2 },
+        { source: 3, target: 6, value: 6 },
+        { source: 4, target: 5, value: 1 },
+        { source: 4, target: 7, value: 1 },
+      ],
+    }
+    const { container } = render(
+      <ApplicationJourneySankey data={data} width={900} height={520} leftLabelSpace={120} labelSpace={160} />,
+    )
+    const rects = [...container.querySelectorAll('svg rect')]
+    expect(rects.length).toBe(8)
+    const byLabel = new Map(
+      [...container.querySelectorAll('svg text')].map((t) => {
+        const text = t.textContent ?? ''
+        const name = text.replace(/\s*\(\d+\)\s*$/, '')
+        // Match the nearest rect by scanning all rect heights; assert known stages below.
+        return [name, text] as const
+      }),
+    )
+    expect(byLabel.get('Accepted')).toBe('Accepted (1)')
+    expect(byLabel.get('Recruiter Screen')).toBe('Recruiter Screen (12)')
+    expect(byLabel.get('Offer')).toBe('Offer (2)')
+
+    const heights = rects.map((r) => Number(r.getAttribute('height')))
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(32)
+    // Solo mid-funnel columns should land in a readable band, not a thin strip.
+    const midHeights = rects
+      .map((r) => ({ x: Number(r.getAttribute('x')), h: Number(r.getAttribute('height')) }))
+      .filter((r) => r.x > 50 && r.x < 600)
+      .map((r) => r.h)
+    expect(Math.min(...midHeights)).toBeGreaterThanOrEqual(32)
+    expect(Math.max(...midHeights)).toBeGreaterThan(100)
+  })
 })
 
 describe('JourneyChart tooltip', () => {

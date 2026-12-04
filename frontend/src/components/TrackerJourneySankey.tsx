@@ -18,8 +18,9 @@ interface Props {
 }
 
 /** The shared Sankey, themed for the tracker: blue ramp, readable labels, real-pixel width. */
-export default function TrackerJourneySankey({ data, height = 420 }: Props) {
+export default function TrackerJourneySankey({ data, height = 520 }: Props) {
   const { ref, width } = useContainerWidth<HTMLDivElement>(700)
+  const narrow = width < 560
   return (
     <div
       ref={ref}
@@ -34,9 +35,10 @@ export default function TrackerJourneySankey({ data, height = 420 }: Props) {
         colors={COLORS}
         labels={LABELS}
         labelColor="#E6E8EE"
-        fontSize={13}
-        linkOpacity={0.5}
-        labelSpace={width < 520 ? 118 : 150}
+        fontSize={narrow ? 12 : 13}
+        linkOpacity={0.55}
+        leftLabelSpace={narrow ? 96 : 120}
+        labelSpace={narrow ? 124 : 158}
       />
     </div>
   )

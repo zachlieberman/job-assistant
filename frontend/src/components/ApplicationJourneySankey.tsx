@@ -2,6 +2,21 @@ import { useEffect, useRef } from 'react'
 import { select } from 'd3-selection'
 import { sankey, sankeyLinkHorizontal, SankeyNode as D3SankeyNode, SankeyLink as D3SankeyLink } from 'd3-sankey'
 import type { SankeyData } from '../api/client'
+import {
+  DEFAULT_NODE_PADDING,
+  DEFAULT_NODE_WIDTH,
+  MIN_LINK_WIDTH,
+  actualNodeValues,
+  centerLinkBundles,
+  compressValue,
+  filterForwardGraph,
+  placeNodeLabels,
+  rebalanceColumns,
+  sortLinksForLessCrossing,
+  verticalRank,
+  type LayoutLink,
+  type LayoutNode,
+} from '../lib/sankeyLayout'
 
 export const STATUS_COLORS: Record<string, string> = {
   active: '#475569',
@@ -44,7 +59,9 @@ interface Props {
   labels?: Record<string, string>
   fontSize?: number
   linkOpacity?: number
-  /** Right-hand space reserved for node labels. */
+  /** Left-hand space reserved for Applied / early-stage labels. */
+  leftLabelSpace?: number
+  /** Right-hand space reserved for terminal node labels. */
   labelSpace?: number
   /** When set, nodes become keyboard focusable and report hover/focus. */
   onHover?: (hover: SankeyHover | null) => void
@@ -65,6 +82,7 @@ export default function ApplicationJourneySankey({
   labels,
   fontSize = 12,
   linkOpacity = 0.45,
+  leftLabelSpace = 118,
   labelSpace = 140,
   onHover,
 }: Props) {
@@ -81,76 +99,78 @@ export default function ApplicationJourneySankey({
     const svg = select(svgRef.current)
     svg.selectAll('*').remove()
 
-    const margin = { top: 16, right: labelSpace, bottom: 16, left: 10 }
-    const innerW = width - margin.left - margin.right
-    const innerH = height - margin.top - margin.bottom
+    // Extra top pad so mid-column labels can sit above their bars.
+    const margin = { top: 28, right: labelSpace, bottom: 12, left: leftLabelSpace }
+    const innerW = Math.max(40, width - margin.left - margin.right)
+    const innerH = Math.max(40, height - margin.top - margin.bottom)
 
     const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`)
 
-    type N = D3SankeyNode<{ name: string }, object>
-    type L = D3SankeyLink<{ name: string }, object>
+    type N = D3SankeyNode<{ name: string }, { actualValue?: number }>
+    type L = D3SankeyLink<{ name: string }, { actualValue?: number }>
 
-    const STATUS_ORDER = [
-      'applied',
-      'recruiter_screen',
-      'interview',
-      'final_interview',
-      'offer',
-      'accepted',
-      'declined',
-      'rejected',
-      'active',
-    ]
-    const rank = (name: string) => {
-      const i = STATUS_ORDER.indexOf(name)
-      return i === -1 ? STATUS_ORDER.length : i
-    }
-
-    // Remove back-edges (cycles) so d3-sankey doesn't throw
-    const forwardLinks = data.links.filter(
-      (l) => rank(data.nodes[l.source].name) < rank(data.nodes[l.target].name)
-    )
-
-    // Only include nodes that appear in forward links
-    const usedNodeIndices = new Set(forwardLinks.flatMap((l) => [l.source, l.target]))
-    const nodeRemap = new Map<number, number>()
-    const filteredNodes = data.nodes
-      .map((n, i) => ({ n, i }))
-      .filter(({ i }) => usedNodeIndices.has(i))
-      .map(({ n, i }, newIdx) => { nodeRemap.set(i, newIdx); return { ...n } })
-
-    const remappedLinks = forwardLinks.map((l) => ({
-      ...l,
-      source: nodeRemap.get(l.source)!,
-      target: nodeRemap.get(l.target)!,
-    }))
-
+    const { nodes: filteredNodes, links: forwardLinks } = filterForwardGraph(data.nodes, data.links)
     if (!filteredNodes.length) return
 
-    const layout = sankey<{ name: string }, object>()
-      .nodeWidth(18)
-      .nodePadding(14)
+    const layoutLinks = forwardLinks.map((l) => ({
+      source: l.source,
+      target: l.target,
+      value: compressValue(l.value),
+      actualValue: l.value,
+    }))
+
+    const layout = sankey<{ name: string }, { actualValue?: number }>()
+      .nodeWidth(DEFAULT_NODE_WIDTH)
+      .nodePadding(DEFAULT_NODE_PADDING)
+      .nodeSort((a, b) => verticalRank(a.name) - verticalRank(b.name))
       .extent([[0, 0], [innerW, innerH]])
 
-    const graph = layout({ nodes: filteredNodes, links: remappedLinks })
+    const graph = layout({
+      nodes: filteredNodes.map((n) => ({ ...n })),
+      links: layoutLinks,
+    })
+
+    rebalanceColumns(graph.nodes as LayoutNode[], 0, innerH)
+    sortLinksForLessCrossing(graph.nodes as LayoutNode[])
+    centerLinkBundles(graph.nodes as LayoutNode[])
+
+    const totals = actualNodeValues(graph.nodes as LayoutNode[], graph.links as LayoutLink[])
+    for (const node of graph.nodes) {
+      node.value = totals.get(node as LayoutNode) ?? node.value
+    }
+
+    // Paint thick exit bands first so the thinner success path stays on top.
+    const orderedLinks = [...(graph.links as L[])].sort(
+      (a, b) => (b.width ?? 0) - (a.width ?? 0),
+    )
 
     g.append('g')
+      .attr('class', 'sankey-links')
       .selectAll('path')
-      .data(graph.links as L[])
+      .data(orderedLinks)
       .join('path')
       .attr('d', sankeyLinkHorizontal())
       .attr('fill', 'none')
       .attr('stroke', (d) => palette[(d.source as N).name] ?? '#cbd5e1')
-      .attr('stroke-width', (d) => Math.max(1, d.width ?? 1))
-      .attr('opacity', linkOpacity)
+      .attr('stroke-width', (d) => Math.max(MIN_LINK_WIDTH, d.width ?? 1))
+      .attr('stroke-linecap', 'butt')
+      .attr('opacity', (d) => {
+        // Thin success-path ribbons need more ink than the big Rejected/Active bands.
+        const w = d.width ?? 1
+        if (w < 24) return Math.min(0.92, linkOpacity + 0.32)
+        if (w > 70) return Math.max(0.22, linkOpacity - 0.28)
+        return linkOpacity
+      })
       .on('pointerenter', (event, d) => {
         const from = names[(d.source as N).name] ?? (d.source as N).name
         const to = names[(d.target as N).name] ?? (d.target as N).name
-        onHoverRef.current?.(hoverAt(event, `${from} to ${to}: ${d.value}`))
+        const count = d.actualValue ?? d.value
+        onHoverRef.current?.(hoverAt(event, `${from} to ${to}: ${count}`))
       })
       .on('pointerleave', () => onHoverRef.current?.(null))
 
     const node = g.append('g')
+      .attr('class', 'sankey-nodes')
       .selectAll('g')
       .data(graph.nodes as N[])
       .join('g')
@@ -174,18 +194,32 @@ export default function ApplicationJourneySankey({
       .attr('fill', (d) => palette[d.name] ?? '#94a3b8')
       .attr('rx', 3)
 
-    node.append('text')
-      .attr('x', (d) => (d.x1 ?? 0) + 6)
-      .attr('y', (d) => ((d.y0 ?? 0) + (d.y1 ?? 0)) / 2)
+    const labelData = placeNodeLabels(graph.nodes as LayoutNode[], names, fontSize)
+    g.append('g')
+      .attr('class', 'sankey-labels')
+      .selectAll('text')
+      .data(labelData)
+      .join('text')
+      .attr('x', (d) => d.x)
+      .attr('y', (d) => d.y)
       .attr('dy', '0.35em')
+      .attr('text-anchor', (d) => d.anchor)
       .attr('font-size', fontSize)
+      .attr('font-weight', 500)
       .attr('fill', labelColor)
-      .text((d) => {
-        const label = names[d.name] ?? d.name
-        const val = (d.value ?? 0)
-        return `${label} (${val})`
-      })
-  }, [data, width, height, paletteKey, namesKey, labelColor, labelSpace, fontSize, linkOpacity])
+      .text((d) => d.text)
+  }, [
+    data,
+    width,
+    height,
+    paletteKey,
+    namesKey,
+    labelColor,
+    leftLabelSpace,
+    labelSpace,
+    fontSize,
+    linkOpacity,
+  ])
 
   if (!data.nodes.length) {
     return (
