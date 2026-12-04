@@ -43,17 +43,19 @@ Tables are created automatically on backend startup via `create_all`. There are 
 ## Architecture
 
 ### Backend (`backend/`)
-FastAPI app with async SQLAlchemy (asyncpg driver). All AI calls go through `app/services/claude.py`, which reads `prompts/*.txt` when the module is imported, calls `claude-sonnet-4-6`, strips markdown code fences, and parses JSON. The `resume`, `cover_letter`, and `interview` routes call one function in `claude.py`. The other routes talk to the database directly.
+FastAPI app with async SQLAlchemy (asyncpg driver). All AI calls go through `app/services/llm.py` (`complete_json`), which `app/services/claude.py` uses for resume tailoring, cover letters, and interview prep. The provider is Anthropic, OpenAI, an OpenAI-compatible endpoint, or xAI. Defaults are `claude-haiku-5-5`, `gpt-4o-mini`, and `grok-4.3`. `AI_MODEL` overrides the default. Responses are JSON: fences are stripped and the object is parsed. The other routes talk to the database directly.
 
 - `app/main.py` — lifespan runs `init_db()`, `seed_portfolio()`, `backfill_status_paths()`, `migrate_legacy_statuses()`, and `ensure_job_searches()`. CORS defaults to `http://localhost:5173`, reads `CORS_ORIGINS`, and allows this team's Vercel preview origins.
 - `app/database.py` — async engine + `get_db` dependency
 - `app/models.py` — `Profile`, `Resume`, `Application`, `JobSearch`, `PortfolioBio`, `PortfolioProject`, `PortfolioExperience`, `StatusEvent`, `ClickEvent`
 - `app/schemas.py` — Pydantic models for portfolio content, profile, resumes, tailoring, cover letters, applications, and interview prep
 - `app/routes/` — `auth` is public. `portfolio` reads are public; its writes use `require_auth`. `POST /events/click` is public. `GET /events/summary` requires the `X-Stats-Key` header (`STATS_API_KEY`) and a `date` query parameter. These routers require a login on every route: `profile`, `resumes`, `resume`, `cover_letter`, `applications`, `searches`, `interview`
-- `app/services/claude.py` — `tailor_resume`, `generate_cover_letter`, `generate_interview_prep`
+- `app/services/llm.py` — `complete_json` for Anthropic, OpenAI-compatible chat, and xAI
+- `app/services/claude.py` — `tailor_resume`, `generate_cover_letter`, `generate_interview_prep` (calls `llm.complete_json`)
+- `app/services/resume_text.py` — PDF, DOCX, and Markdown text for `POST /resumes/extract`
 - `prompts/` — `resume_tailor.txt`, `cover_letter.txt`, and `interview_prep.txt`, read once when `claude.py` is imported. Restart the backend after editing them.
 
-Environment: `backend/.env` must set `DATABASE_URL`, `ANTHROPIC_API_KEY`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`. Startup raises if the API key or admin credentials are missing. `DATABASE_URL` is read in `app/database.py` and normalized to the asyncpg scheme. `TOKEN_SIGNING_KEY` is optional; auth falls back to `ADMIN_PASSWORD`. `require_auth` protects the seven private routers and every portfolio write.
+Environment: `backend/.env` must set `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and a key for the selected model provider. `AI_PROVIDER` is `anthropic`, `openai`, `openai-compat`, or `xai`. When it is unset, the first key found among `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `XAI_API_KEY` wins, so an existing Anthropic deploy keeps working. `AI_API_KEY` is a fallback key once `AI_PROVIDER` is set. `AI_BASE_URL` is required for `openai-compat`. Startup raises if that provider's key is missing. Anthropic is not required when another provider is configured. `DATABASE_URL` is read in `app/database.py` and normalized to the asyncpg scheme. `TOKEN_SIGNING_KEY` is optional; auth falls back to `ADMIN_PASSWORD`. `require_auth` protects the seven private routers and every portfolio write.
 
 ### Frontend (`frontend/src/`)
 React 18 + TypeScript + Vite + Tailwind. React Router v6 for routing. Most API calls go through `api/client.ts` (Axios). The base URL is `VITE_API_URL`, otherwise `http://localhost:8000`. That module also exports the shared interfaces (`Application`, `ResumeTailorResponse`, `InterviewQuestion`, and others). Public click tracking is a separate `fetch` in `src/lib/trackClicks.ts` and uses the same base URL. No global state — each page manages its own with `useState`/`useEffect`.
@@ -82,7 +84,7 @@ Tracker:
 - `pages/ApplicationDetail` — `/tracker/applications/:id`, status, job description, one tailored resume, cover letter, notes, and delete. Tailor and cover letter run here from `AiActionsPanel`
 - `pages/InterviewPrep` — `/tracker/interview/:id`, question-type checkboxes, `QuestionCard` list
 - `pages/Journey` — `/tracker/journey`, application status path
-- `pages/Profile` — `/tracker/profile`, saved resumes and profile links
+- `pages/Profile` — `/tracker/profile`, saved resumes (paste or PDF/DOCX/Markdown upload) and profile links
 
 Components agents usually touch: `PublicNavbar`, `SiteMenu`, `TrackerShell`, `Sidebar`, `RequireAuth`, `ApplicationTable`, `StatusBadge`, `DocSection`, `QuestionCard`. Saved resumes use `ResumeForm` on the profile page. `ResumeEditor` is not imported.
 
@@ -110,7 +112,7 @@ Components agents usually touch: `PublicNavbar`, `SiteMenu`, `TrackerShell`, `Si
   Example: branch `feat/resume-closing-contact`, commit and pull request `feat: add resume link and closing contact block`.
 
 ## Key Constraints
-- Claude model is always `claude-sonnet-4-6` — do not change
+- Default models are the cheap ones: `claude-haiku-5-5`, `gpt-4o-mini`, or `grok-4.3`. Set `AI_MODEL` to override. Do not point the default at a flagship.
 - Max tokens: 4000 for resume tailoring, 2000 for cover letters, 1500 for interview prep
-- All Claude responses must be JSON — prompts instruct this; `claude.py` parses with error handling
+- Model responses must be JSON. Prompts require it, and `llm.py` parses them with error handling.
 - Application statuses: `applied`, `recruiter_screen`, `interview`, `final_interview`, `offer`, `accepted`, `declined`, `rejected`. `accepted` means Zach took the offer and `declined` means he turned it down. `offer` is not terminal. Old `phone_screen`/`technical` rows are renamed on startup by `migrate_legacy_statuses`.

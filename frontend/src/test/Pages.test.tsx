@@ -21,7 +21,7 @@ vi.mock('../api/client', () => ({
     data: [{ id: 1, name: 'Current search', started_on: '2026-01-01', closed_on: null, open: true }],
   }),
   startSearch: vi.fn(),
-  updateResume: vi.fn(), deleteResume: vi.fn(),
+  updateResume: vi.fn(), deleteResume: vi.fn(), extractResumeFile: vi.fn(),
 }))
 
 const api = async () => await import('../api/client')
@@ -156,10 +156,19 @@ describe('ApplicationDetail', () => {
 
   it('tailors the resume and lists keyword matches', async () => {
     const c = await load()
-    vi.mocked(c.tailorResume).mockReturnValue(ok({ tailored_resume: 'new', changes: [], keyword_matches: ['react'], missing_keywords: ['go'] }))
+    vi.mocked(c.tailorResume).mockReturnValue(ok({
+      tailored_resume: 'new',
+      changes: [],
+      keyword_matches: ['react'],
+      missing_keywords: ['go'],
+      positioning: 'Backend services',
+      gaps: [{ requirement: 'Rust', recommendation: 'Leave it off' }],
+    }))
     fireEvent.click(screen.getByRole('button', { name: 'Tailor resume' }))
     expect(await screen.findByText('react')).toBeInTheDocument()
     expect(screen.getByText('go')).toBeInTheDocument()
+    expect(screen.getByText('Backend services')).toBeInTheDocument()
+    expect(screen.getByText('Rust: Leave it off')).toBeInTheDocument()
   })
 
   it('generates a cover letter', async () => {
@@ -301,6 +310,16 @@ describe('Profile', () => {
     fireEvent.change(screen.getByLabelText('Content'), { target: { value: 'text' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save resume' }))
     expect(await screen.findByText('Resume added')).toBeInTheDocument()
+  })
+
+  it('fills a new resume from an uploaded file', async () => {
+    const c = await load([])
+    vi.mocked(c.extractResumeFile).mockReturnValue(ok({ text: 'Extracted body' }))
+    fireEvent.click(screen.getByRole('button', { name: /add resume/i }))
+    const file = new File(['# hi'], 'master.md', { type: 'text/markdown' })
+    fireEvent.change(screen.getByLabelText('Upload resume file'), { target: { files: [file] } })
+    expect(await screen.findByDisplayValue('Extracted body')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('master')
   })
 
   it('edits and deletes a resume', async () => {

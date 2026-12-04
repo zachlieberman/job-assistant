@@ -70,15 +70,27 @@ export interface ResumeChange {
   reason: string
 }
 
+export interface GapFlag {
+  requirement: string
+  recommendation: string
+}
+
 export interface ResumeTailorResponse {
   tailored_resume: string
   changes: ResumeChange[]
   keyword_matches: string[]
   missing_keywords: string[]
+  positioning?: string
+  gaps?: GapFlag[]
+  red_flags?: string[]
+  open_questions?: string[]
 }
 
 export interface CoverLetterResponse {
   cover_letter: string
+  gaps?: GapFlag[]
+  red_flags?: string[]
+  open_questions?: string[]
 }
 
 // Applications
@@ -151,6 +163,11 @@ export const createResume = (payload: ResumeCreate) => api.post<Resume>('/resume
 export const getResume = (id: number) => api.get<Resume>(`/resumes/${id}`)
 export const updateResume = (id: number, payload: ResumeUpdate) => api.put<Resume>(`/resumes/${id}`, payload)
 export const deleteResume = (id: number) => api.delete(`/resumes/${id}`)
+export const extractResumeFile = (file: File) => {
+  const body = new FormData()
+  body.append('file', file)
+  return api.post<{ text: string }>('/resumes/extract', body)
+}
 
 // Resume tailoring
 export const tailorResume = (resumeText: string, jobDescription: string) =>

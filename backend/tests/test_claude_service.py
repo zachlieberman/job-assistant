@@ -1,56 +1,25 @@
-"""Unit tests for app.services.claude internals."""
+"""Unit tests for JSON parsing used by the model adapter."""
 
 import json
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-from app.services import claude as claude_service
+
+from app.services.llm import parse_json_content
 
 
-# ---------------------------------------------------------------------------
-# _call_claude — JSON parsing
-# ---------------------------------------------------------------------------
+def test_parse_plain_json():
+    assert parse_json_content(json.dumps({"key": "value"})) == {"key": "value"}
 
 
-def _make_response(text: str):
-    msg = MagicMock()
-    msg.content = [MagicMock(text=text)]
-    return msg
-
-
-@pytest.mark.asyncio
-async def test_call_claude_plain_json():
-    payload = {"key": "value"}
-    mock_response = _make_response(json.dumps(payload))
-    with patch.object(
-        claude_service.client.messages, "create", new_callable=AsyncMock
-    ) as mock_create:
-        mock_create.return_value = mock_response
-        result = await claude_service._call_claude("system", "user", 100)
-    assert result == payload
-
-
-@pytest.mark.asyncio
-async def test_call_claude_strips_markdown_fences():
+def test_parse_strips_markdown_fences():
     payload = {"answer": 42}
     fenced = f"```json\n{json.dumps(payload)}\n```"
-    mock_response = _make_response(fenced)
-    with patch.object(
-        claude_service.client.messages, "create", new_callable=AsyncMock
-    ) as mock_create:
-        mock_create.return_value = mock_response
-        result = await claude_service._call_claude("system", "user", 100)
-    assert result == payload
+    assert parse_json_content(fenced) == payload
 
 
-@pytest.mark.asyncio
-async def test_call_claude_raises_on_invalid_json():
-    mock_response = _make_response("this is not json")
-    with patch.object(
-        claude_service.client.messages, "create", new_callable=AsyncMock
-    ) as mock_create:
-        mock_create.return_value = mock_response
-        with pytest.raises(ValueError, match="Claude returned invalid JSON"):
-            await claude_service._call_claude("system", "user", 100)
+def test_parse_raises_on_invalid_json():
+    import pytest
+
+    with pytest.raises(ValueError, match="Model returned invalid JSON"):
+        parse_json_content("this is not json")
 
 
 # ---------------------------------------------------------------------------
