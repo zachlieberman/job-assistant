@@ -1,33 +1,28 @@
-import { createServer, type Server } from 'node:http'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual<typeof import('axios')>('axios')
-  actual.default.defaults.adapter = 'http'
+  actual.default.defaults.adapter = (config) => {
+    const response = {
+      data: { detail: 'Invalid or expired token' },
+      status: 401,
+      statusText: 'Unauthorized',
+      headers: {},
+      config,
+    } as AxiosResponse
+    return Promise.reject(new actual.default.AxiosError(
+      'Request failed with status code 401',
+      'ERR_BAD_REQUEST',
+      config as InternalAxiosRequestConfig,
+      {},
+      response,
+    ))
+  }
   return actual
 })
 
 import { getAuthToken, listApplications, login, setAuthToken } from '../api/client'
-
-let server: Server
-
-beforeAll(async () => {
-  server = createServer((_req, res) => {
-    res.statusCode = 401
-    res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify({ detail: 'Invalid or expired token' }))
-  })
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject)
-    server.listen(8000, '127.0.0.1', () => resolve())
-  })
-})
-
-afterAll(async () => {
-  await new Promise<void>((resolve, reject) => {
-    server.close((err) => (err ? reject(err) : resolve()))
-  })
-})
 
 function at(pathname: string) {
   const assign = vi.fn()
