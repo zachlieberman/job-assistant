@@ -40,11 +40,11 @@ export default function Journey() {
         <div className="rounded-panel border border-line bg-surface p-4 md:p-5">
           {loading ? (
             <LoadingRegion label="Loading your journey…">
-              <Skeleton className="h-[420px] rounded-control" />
+              <Skeleton className="h-[520px] rounded-control" />
             </LoadingRegion>
           ) : (
             <>
-              <TrackerJourneySankey data={journeyData} height={420} />
+              <TrackerJourneySankey data={journeyData} height={520} />
               <JourneyFlowTable data={journeyData} />
             </>
           )}

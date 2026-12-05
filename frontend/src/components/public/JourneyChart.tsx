@@ -46,6 +46,7 @@ export default function JourneyChart() {
         labels={JOURNEY_LABELS}
         fontSize={width < 480 ? 14 : 16}
         linkOpacity={0.2}
+        leftLabelSpace={width < 480 ? 108 : 128}
         labelSpace={width < 480 ? 128 : 150}
         onHover={showTooltip}
       />
