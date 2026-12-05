@@ -1,6 +1,6 @@
 # Job Application Assistant
 
-A web app to track job applications, tailor resumes, generate cover letters, and prep for interviews — powered by Claude AI.
+A web app to track job applications, tailor resumes, generate cover letters, and prep for interviews.
 
 The codebase ships as two separate apps that share one backend:
 
@@ -31,7 +31,7 @@ A login-gated dashboard for managing your job search. Run it with `npm run dev:t
 - Python 3.11+
 - Node.js 18+
 - Docker
-- An [Anthropic API key](https://console.anthropic.com/)
+- An API key from [Anthropic](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/), or [xAI](https://console.x.ai/)
 
 ## Setup
 
@@ -42,8 +42,9 @@ git clone <repo-url>
 cd job-assistant
 
 cp backend/.env.example backend/.env
-# Set ANTHROPIC_API_KEY and change ADMIN_PASSWORD.
-# Startup fails without the API key, ADMIN_USERNAME, and ADMIN_PASSWORD.
+# Set one model key (ANTHROPIC_API_KEY, OPENAI_API_KEY, or XAI_API_KEY) and change ADMIN_PASSWORD.
+# Startup fails without that key, ADMIN_USERNAME, and ADMIN_PASSWORD.
+# See backend/.env.example for AI_PROVIDER and AI_MODEL.
 ```
 
 ### 2. Start the database

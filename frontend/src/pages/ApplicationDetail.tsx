@@ -52,6 +52,7 @@ export default function ApplicationDetail() {
         onTailor={d.tailor}
         onWriteCoverLetter={d.writeCoverLetter}
         result={d.tailorResult}
+        letterNotes={d.letterNotes}
       />
       <DocSection label="Job description" value={d.edits.job_description} onChange={(v) => d.patchEdits({ job_description: v })} defaultRows={10} />
       <DocSection label="Tailored resume" value={d.edits.tailored_resume} onChange={(v) => d.patchEdits({ tailored_resume: v })} defaultRows={20} mono actions={<CopyButton text={d.edits.tailored_resume} />} />

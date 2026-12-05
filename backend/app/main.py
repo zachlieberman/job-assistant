@@ -21,6 +21,7 @@ from app.routes import (
 )
 from app.searches import ensure_job_searches
 from app.seed import seed_portfolio
+from app.services.llm import require_llm_config
 from app.status_path import backfill_status_paths, migrate_legacy_statuses
 
 load_dotenv()
@@ -30,8 +31,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        raise RuntimeError("ANTHROPIC_API_KEY is not set — add it to backend/.env")
+    require_llm_config()
     if not os.getenv("ADMIN_USERNAME") or not os.getenv("ADMIN_PASSWORD"):
         raise RuntimeError("ADMIN_USERNAME/ADMIN_PASSWORD are not set — add them to backend/.env")
     await init_db()

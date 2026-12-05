@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 from app.database import get_db
 from app.models import Resume
 from app.schemas import ResumeCreate, ResumeUpdate, ResumeResponse
+from app.services.resume_text import extract_resume_text
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
@@ -22,6 +23,17 @@ async def create_resume(payload: ResumeCreate, db: AsyncSession = Depends(get_db
     await db.commit()
     await db.refresh(resume)
     return resume
+
+
+@router.post("/extract")
+async def extract_resume(file: UploadFile = File(...)):
+    data = await file.read()
+    try:
+        text = extract_resume_text(file.filename or "", data)
+    except ValueError as exc:
+        status = 413 if "too large" in str(exc).lower() and "8 MB" in str(exc) else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    return {"text": text}
 
 
 @router.get("/{resume_id}", response_model=ResumeResponse)
