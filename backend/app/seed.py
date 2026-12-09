@@ -83,6 +83,14 @@ DEFAULT_PROJECTS = [
 DEFAULT_EXPERIENCE = [
     {
         "role": "Software Engineer",
+        "company": "SpaceX — Build Reliability Engineering (BRE)",
+        "period": "Nov 2026 – Present",
+        "bullets": [
+            "Software Engineer on the BRE Process Engineering team.",
+        ],
+    },
+    {
+        "role": "Software Engineer",
         "company": "Capital One — Slingshot Product Team",
         "period": "Dec 2025 – May 2026",
         "bullets": [
