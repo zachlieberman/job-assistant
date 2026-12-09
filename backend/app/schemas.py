@@ -202,11 +202,20 @@ class ResumeChange(BaseModel):
     reason: str
 
 
+class GapFlag(BaseModel):
+    requirement: str
+    recommendation: str
+
+
 class ResumeTailorResponse(BaseModel):
     tailored_resume: str
     changes: List[ResumeChange]
     keyword_matches: List[str]
     missing_keywords: List[str]
+    positioning: str = ""
+    gaps: List[GapFlag] = []
+    red_flags: List[str] = []
+    open_questions: List[str] = []
 
 
 # Cover Letter
@@ -226,6 +235,9 @@ class CoverLetterRequest(BaseModel):
 
 class CoverLetterResponse(BaseModel):
     cover_letter: str
+    gaps: List[GapFlag] = []
+    red_flags: List[str] = []
+    open_questions: List[str] = []
 
 
 # Applications

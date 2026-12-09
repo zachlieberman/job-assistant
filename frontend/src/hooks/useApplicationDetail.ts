@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Application,
+  CoverLetterResponse,
   Resume,
   ResumeTailorResponse,
   deleteApplication,
@@ -56,6 +57,7 @@ export function useApplicationDetail(id: string | undefined) {
   const [selectedResumeId, setSelectedResumeId] = useState<number | null>(null)
   const [tone, setTone] = useState<Tone>('professional')
   const [tailorResult, setTailorResult] = useState<ResumeTailorResponse | null>(null)
+  const [letterNotes, setLetterNotes] = useState<Pick<CoverLetterResponse, 'gaps' | 'red_flags' | 'open_questions'> | null>(null)
   const [busy, setBusy] = useState<'save' | 'delete' | 'tailor' | 'cover' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -63,6 +65,7 @@ export function useApplicationDetail(id: string | undefined) {
     if (!id) return
     setError(null)
     setTailorResult(null)
+    setLetterNotes(null)
     try {
       const res = await getApplication(id)
       if (isStale()) return
@@ -147,6 +150,11 @@ export function useApplicationDetail(id: string | undefined) {
       ? run('cover', 'Failed to generate cover letter.', async () => {
           const res = await generateCoverLetter(selectedResume.content, edits.job_description, app.company, tone)
           patchEdits({ cover_letter: res.data.cover_letter })
+          setLetterNotes({
+            gaps: res.data.gaps ?? [],
+            red_flags: res.data.red_flags ?? [],
+            open_questions: res.data.open_questions ?? [],
+          })
           if (id) await updateApplication(id, { cover_letter: res.data.cover_letter, resume_id: selectedResumeId })
           showToast('Cover letter generated and saved')
         })
@@ -162,6 +170,6 @@ export function useApplicationDetail(id: string | undefined) {
 
   return {
     app, edits, patchEdits, resumes, selectedResumeId, setSelectedResumeId, tone, setTone,
-    tailorResult, busy, error, toast, load: () => load(), save, tailor, writeCoverLetter, remove,
+    tailorResult, letterNotes, busy, error, toast, load: () => load(), save, tailor, writeCoverLetter, remove,
   }
 }

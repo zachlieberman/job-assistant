@@ -21,7 +21,7 @@ each provider's dashboard.
    Railway provisions it and exposes a reference variable.
 5. On the **backend service**, go to **Variables** and add:
    - `DATABASE_URL` → set it to `${{Postgres.DATABASE_URL}}` (Railway's variable reference to the Postgres service — pick it from the variable reference dropdown rather than typing it, so it stays in sync)
-   - `ANTHROPIC_API_KEY` → your key from https://console.anthropic.com/
+   - One model key. The default provider is Anthropic with `claude-haiku-5-5` when `ANTHROPIC_API_KEY` is set. To use another provider instead, set `AI_PROVIDER` to `openai` or `xai` and set `OPENAI_API_KEY` or `XAI_API_KEY`. `openai-compat` also needs `AI_BASE_URL`. `AI_MODEL` overrides the cheap default. Anthropic is not required once another provider is configured.
    - `CORS_ORIGINS` → leave a placeholder for now (e.g. `http://localhost:5173`) — you'll update this in step 4 once you have both Vercel URLs
    - `VERCEL_DEPLOY_HOOK_URL` (optional) → a Deploy Hook URL from the **public** Vercel project (**Settings → Git → Deploy Hooks**, branch `main`). The public site is prerendered from this API at build time, so with the hook set, saving bio, projects or experience in the admin panel rebuilds the site after edits pause (`REBUILD_DEBOUNCE_SECONDS`, default 60, so a burst of edits is one build). Treat the URL as a secret; without it the site only updates on the next manual deploy. A rebuild pending when the backend restarts is lost, so redeploy manually if an edit does not appear.
 6. Deploy. Once it's up, Railway gives the service a public URL under **Settings → Networking → Generate Domain** (something like `job-assistant-backend-production.up.railway.app`). Confirm it works by visiting `<that-url>/health` — should return `{"status":"ok"}`.
@@ -92,8 +92,8 @@ Now that you have both Vercel URLs:
 ## Notes / things you'll want to know
 
 - **Cost**: Vercel Hobby allows multiple projects per account for free for personal use. Railway's Hobby plan is $5/month and includes usage credit that should cover a small always-on backend + small Postgres instance at personal-use traffic.
-- **Anthropic API usage is billed separately** (per-token), regardless of hosting — not part of the above.
-- **Secrets**: `ANTHROPIC_API_KEY` and `DATABASE_URL` only ever live in Railway's dashboard env vars — never commit them, and they're not exposed to either frontend.
+- **Model API usage is billed separately** (per token), regardless of hosting. Defaults are `claude-haiku-5-5`, `gpt-4o-mini`, and `grok-4.3`.
+- **Secrets**: the model key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, or `AI_API_KEY`) and `DATABASE_URL` only ever live in Railway's dashboard env vars. Never commit them, and they are not exposed to either frontend.
 - **Tracker privacy**: the tracker build is `noindex`, but that only discourages search engines — it is not access control. Anyone with the tracker URL still needs valid tracker login credentials to see any data (backend routes are auth-gated), but treat the URL itself as something to keep private, since a guessable or shared link is still reachable.
 - **Preview deployments**: every branch/PR gets its own Vercel URL automatically, for each of the two projects. If you want those to work against the live API too, add each preview URL (or a wildcard pattern you check for in code) to `CORS_ORIGINS`.
 

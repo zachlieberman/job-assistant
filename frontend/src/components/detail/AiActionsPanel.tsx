@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import type { Resume, ResumeTailorResponse } from '../../api/client'
+import type { CoverLetterResponse, GapFlag, Resume, ResumeTailorResponse } from '../../api/client'
 import { TONES, type Tone } from '../../hooks/useApplicationDetail'
 import { SparkIcon } from '../icons'
 import Field from '../ui/Field'
@@ -16,6 +16,23 @@ interface Props {
   onTailor: () => void
   onWriteCoverLetter: () => void
   result: ResumeTailorResponse | null
+  letterNotes: Pick<CoverLetterResponse, 'gaps' | 'red_flags' | 'open_questions'> | null
+}
+
+function lines(gaps: GapFlag[] | undefined): string[] {
+  return (gaps ?? []).map((gap) => `${gap.requirement}: ${gap.recommendation}`)
+}
+
+function NoteList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null
+  return (
+    <div className="rounded-control border border-line p-4 md:col-span-2">
+      <p className="mb-2 text-sm font-medium text-fg">{title}</p>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-fg">
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ul>
+    </div>
+  )
 }
 
 function KeywordList({ title, words }: { title: string; words: string[] }) {
@@ -74,10 +91,20 @@ export default function AiActionsPanel(p: Props) {
           </div>
         </div>
       )}
-      {p.result && (
+      {(p.result || p.letterNotes) && (
         <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
-          <KeywordList title="Keywords you match" words={p.result.keyword_matches} />
-          <KeywordList title="Keywords to add" words={p.result.missing_keywords} />
+          {p.result?.positioning && (
+            <p className="text-sm text-fg md:col-span-2">{p.result.positioning}</p>
+          )}
+          {p.result && (
+            <>
+              <KeywordList title="Keywords you match" words={p.result.keyword_matches} />
+              <KeywordList title="Requirements this resume cannot claim" words={p.result.missing_keywords} />
+            </>
+          )}
+          <NoteList title="Gaps" items={[...lines(p.result?.gaps), ...lines(p.letterNotes?.gaps)]} />
+          <NoteList title="Red flags" items={[...(p.result?.red_flags ?? []), ...(p.letterNotes?.red_flags ?? [])]} />
+          <NoteList title="Open questions" items={[...(p.result?.open_questions ?? []), ...(p.letterNotes?.open_questions ?? [])]} />
         </div>
       )}
     </section>

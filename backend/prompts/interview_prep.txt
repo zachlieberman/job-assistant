@@ -14,4 +14,4 @@ Return a valid JSON object:
   ]
 }
 
-Only generate question types that were requested. Tips must be specific — reference actual content from their resume, not generic advice.
+Only generate question types that were requested. Tips must be specific and must reference actual content from the resume text, not generic advice. Do not invent achievements, metrics, or tools that the resume does not contain. If a useful detail is missing, say so in the tip. Do not use em dashes.

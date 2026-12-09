@@ -3,6 +3,9 @@ uvicorn
 sqlalchemy[asyncio]
 asyncpg
 anthropic
+httpx
+pypdf
+python-docx
 python-dotenv
 pydantic
 email-validator
